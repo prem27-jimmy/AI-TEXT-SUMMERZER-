@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>AI Text Summarizer & Visualizer</title>
+
+<!-- CSS -->
+<style>
+*{box-sizing:border-box;margin:0;padding:0;}
+body{
+  font-family:Arial,sans-serif;
+  min-height:100vh;
+  background:linear-gradient(135deg,#0f172a,#1e293b);
+  display:flex;
+  align-items:center;
+  justify-content:center;
+}
+
+/* ===== HELLO SCREEN ===== */
+#helloScreen{
+  position:fixed; inset:0;
+  background:linear-gradient(135deg,#020617,#0f172a);
+  display:flex; align-items:center; justify-content:center;
+  z-index:9999;
+}
+.hello-box{
+  background:#fff; padding:30px; border-radius:16px;
+  text-align:center; box-shadow:0 20px 50px rgba(0,0,0,.4);
+  animation: pop .6s ease;
+}
+.hello-box h2{margin-bottom:15px;color:#0ea5e9;}
+.hello-box input{
+  padding:12px; width:100%; font-size:16px;
+  border-radius:8px; border:1px solid #ccc; margin-bottom:15px;
+}
+.hello-box button{
+  padding:12px 20px; border:none;
+  background:#22d3ee; font-size:16px; border-radius:8px;
+  cursor:pointer;
+}
+@keyframes pop{ from{transform:scale(.8);opacity:0} to{transform:scale(1);opacity:1} }
+
+/* ===== MAIN APP ===== */
+.container{
+  width:90%; max-width:900px;
+  background:#fff; padding:35px;
+  border-radius:16px; box-shadow:0 25px 60px rgba(0,0,0,.3);
+  display:none;
+}
+
+/* Robot icon */
+.robot{
+  position:relative; width:120px; height:96px;
+  background:#fff; border-radius:54px;
+  box-shadow:0 0 20px #1e90ff; margin:0 auto 15px;
+  animation:float 3s ease-in-out infinite;
+}
+.face{
+  position:absolute; top:12px; left:12px;
+  width:96px; height:60px; background:#061a40;
+  border-radius:36px; display:flex;
+  justify-content:space-evenly; align-items:center;
+}
+.eye{ width:18px; height:9px; border-radius:0 0 12px 12px; border-bottom:3px solid #00d4ff; }
+@keyframes float{0%{transform:translateY(0)}50%{transform:translateY(-5px)}100%{transform:translateY(0)}}
+
+.typing{ font-size:34px; font-weight:bold; text-align:center; margin-bottom:10px; color:#22d3ee; }
+.subtitle{text-align:center;color:#67e8f9;margin-bottom:25px}
+
+/* Textarea & input */
+textarea{
+  width:100%; height:180px; padding:14px 55px 14px 14px;
+  font-size:16px; border-radius:10px; border:1px solid #ccc;
+  transition: box-shadow .4s, transform .3s;
+}
+textarea:focus{
+  outline:none; box-shadow:0 0 18px rgba(34,211,238,.8);
+  transform:scale(1.02);
+}
+.input-wrapper{position:relative;}
+.icons{
+  position:absolute; right:10px; top:10px;
+  display:flex; flex-direction:column; gap:8px;
+}
+.icons button, .icons label{
+  background:#e0f2fe; border:none; padding:6px; border-radius:6px;
+  cursor:pointer; font-size:18px; transition: transform .25s ease, background .25s ease;
+}
+.icons button:hover, .icons label:hover{
+  transform:scale(1.2) rotate(6deg);
+  background:#bae6fd;
+}
+
+.counter{text-align:right;font-size:13px;margin-top:6px;color:#64748b}
+.controls{display:flex; gap:10px; margin-top:15px}
+select,button{padding:12px; font-size:15px; border-radius:8px}
+button{background:#a5f3fc; border:none; cursor:pointer}
+button:disabled{background:#cbd5e1}
+.loader{text-align:center;margin-top:15px;display:none}
+
+/* Output & visualization tabs */
+.output{margin-top:25px; display:none;}
+.output.show{display:block;}
+.tab-buttons{display:flex;gap:10px;margin-bottom:15px;}
+.tab-buttons button{
+  flex:1; padding:10px; border:none; cursor:pointer; border-radius:8px;
+  background:#e0f2fe; font-weight:bold;
+}
+.tab-buttons button.active{background:#22d3ee; color:white;}
+.tab-content{border:1px solid #ccc; border-radius:10px; padding:16px; min-height:150px; background:#f1f5f9;}
+.summary-box{max-height:200px; overflow-y:auto;}
+#treeContainer,#wordCloud{width:100%; height:300px;}
+
+/* Action buttons */
+.actions{display:flex;gap:10px;margin-top:10px}
+.actions button{flex:1;background:#0ea5e9;color:white}
+.actions .clear{background:#ef4444}
+.actions .speak{background:#22c55e}
+.actions .stop{background:#f97316}
+
+</style>
+</head>
+
+<body>
+
+<!-- HELLO SCREEN -->
+<div id="helloScreen">
+ <div class="hello-box">
+  <h2>Enter your name</h2>
+  <input type="text" id="userName" placeholder="Your name">
+  <button onclick="startApp()">Continue</button>
+ </div>
+</div>
+
+<!-- MAIN APP -->
+<div class="container">
+
+ <div class="robot">
+  <div class="face">
+   <div class="eye"></div>
+   <div class="eye"></div>
+  </div>
+ </div>
+
+ <div class="typing">AI Text Summarizer</div>
+ <div class="subtitle">Paste, speak or scan text</div>
+
+ <div class="input-wrapper">
+  <textarea id="inputText" placeholder="Paste or type text here..."></textarea>
+  <div class="icons">
+    <button id="micBtn">🎤</button>
+    <label>📷
+      <input type="file" id="imageInput" accept="image/*" hidden>
+    </label>
+  </div>
+ </div>
+ <div class="counter"><span id="charCount">0</span> characters</div>
+
+ <div class="controls">
+  <select id="length">
+   <option value="short">Short</option>
+   <option value="medium" selected>Medium</option>
+   <option value="long">Long</option>
+  </select>
+  <button id="summarizeBtn" disabled>Summarize</button>
+ </div>
+
+ <div class="loader" id="loader">🧠 Processing...</div>
+
+ <!-- Output Tabs -->
+ <div class="output" id="outputBox">
+  <div class="tab-buttons">
+    <button class="active" onclick="showTab('summary')">Summary</button>
+    <button onclick="showTab('visual')">Visualization</button>
+  </div>
+
+  <div class="tab-content" id="summaryTab">
+    <h3>Summary</h3>
+    <div class="summary-box" id="summary"></div>
+
+    <div class="actions">
+     <button class="speak" id="speakBtn" onclick="toggleSpeak()">🔊 Speak</button>
+     <button onclick="copyText()">📋 Copy</button>
+     <button class="clear" onclick="clearAll()">🗑️ Clear</button>
+    </div>
+  </div>
+
+  <div class="tab-content" id="visualTab" style="display:none;">
+    <h3>Tree Diagram</h3>
+    <div id="treeContainer"></div>
+    <h3>Keyword Cloud</h3>
+    <canvas id="wordCloud"></canvas>
+  </div>
+ </div>
+
+</div>
+
+<!-- Scripts -->
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+<script src="https://d3js.org/d3.v7.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/wordcloud2.js/1.1.1/wordcloud2.min.js"></script>
+
+<script>
+// ==== HELLO SCREEN ====
+const helloScreen=document.getElementById("helloScreen");
+const app=document.querySelector(".container");
+app.style.display="none";
+function startApp(){
+ const name=document.getElementById("userName").value.trim();
+ if(!name){alert("Please enter your name"); return;}
+ helloScreen.innerHTML=`<div class="hello-box"><h2>Hello ${name} 👋</h2></div>`;
+ setTimeout(()=>{ helloScreen.style.display="none"; app.style.display="block"; },1500);
+}
+
+// ==== INPUT HANDLING ====
+const input=document.getElementById("inputText");
+const btn=document.getElementById("summarizeBtn");
+const counter=document.getElementById("charCount");
+const loader=document.getElementById("loader");
+const summary=document.getElementById("summary");
+const outputBox=document.getElementById("outputBox");
+const length=document.getElementById("length");
+let speaking=false;
+let utterance;
+
+input.oninput=()=>{
+ counter.textContent=input.value.length;
+ btn.disabled=!input.value.trim();
+};
+
+// ==== TAB SWITCHING ====
+function showTab(tab){
+  document.getElementById("summaryTab").style.display = tab==='summary'?'block':'none';
+  document.getElementById("visualTab").style.display = tab==='visual'?'block':'none';
+  const buttons = document.querySelectorAll(".tab-buttons button");
+  buttons.forEach((b,i)=>b.classList.remove("active"));
+  if(tab==='summary') buttons[0].classList.add("active");
+  else buttons[1].classList.add("active");
+}
+
+// ==== SUMMARIZATION ====
+btn.onclick=()=>{
+ loader.style.display="block";
+ setTimeout(()=>{
+  let s=input.value.match(/[^.!?]+[.!?]?/g)||[input.value];
+  let r=length.value=="short"?2:length.value=="long"?6:4;
+  const sum=s.slice(0,r).join(" ");
+  summary.innerText=sum;
+  outputBox.classList.add("show");
+  loader.style.display="none";
+
+  // ==== Generate Visualizations ====
+  generateTree(sum);
+  generateWordCloud(sum);
+
+  showTab('summary');
+ },1000);
+};
+
+// ==== SPEECH SYNTHESIS ====
+function toggleSpeak(){
+ if(!summary.innerText.trim()) return;
+ if(!speaking){
+  utterance=new SpeechSynthesisUtterance(summary.innerText);
+  utterance.lang="en-US";
+  speechSynthesis.speak(utterance);
+  document.getElementById("speakBtn").innerText="🔇 Stop";
+  document.getElementById("speakBtn").classList.replace("speak","stop");
+  speaking=true;
+ }else{
+  speechSynthesis.cancel();
+  document.getElementById("speakBtn").innerText="🔊 Speak";
+  document.getElementById("speakBtn").classList.replace("stop","speak");
+  speaking=false;
+ }
+}
+
+// ==== COPY & CLEAR ====
+function copyText(){ navigator.clipboard.writeText(summary.innerText); alert("Copied!"); }
+function clearAll(){
+ input.value=""; summary.innerText=""; counter.textContent=0;
+ btn.disabled=true; outputBox.classList.remove("show");
+ speechSynthesis.cancel(); speaking=false;
+ document.getElementById("speakBtn").innerText="🔊 Speak";
+ document.getElementById("treeContainer").innerHTML="";
+ const canvas=document.getElementById("wordCloud");
+ const ctx=canvas.getContext("2d");
+ ctx.clearRect(0,0,canvas.width,canvas.height);
+}
+
+// ==== SPEECH TO TEXT ====
+const micBtn=document.getElementById("micBtn");
+let recognition;
+if("webkitSpeechRecognition" in window){
+  recognition=new webkitSpeechRecognition();
+  recognition.lang="en-US"; recognition.continuous=false; recognition.interimResults=false;
+  micBtn.onclick=()=>{ recognition.start(); micBtn.innerText="🎙️"; };
+  recognition.onresult=(event)=>{ 
+    const text=event.results[0][0].transcript;
+    input.value+=(input.value?" ":"")+text; counter.textContent=input.value.length; btn.disabled=false;
+    micBtn.innerText="🎤";
+  };
+  recognition.onerror=()=>{ micBtn.innerText="🎤"; alert("Mic permission allow karo"); }
+}else{ alert("Mic not supported"); }
+
+// ==== OCR IMAGE ====
+const imageInput=document.getElementById("imageInput");
+imageInput.addEventListener("change", async()=>{
+ const file=imageInput.files[0]; if(!file) return;
+ loader.style.display="block";
+ try{
+   const result=await Tesseract.recognize(file,"eng",{logger:m=>console.log(m)});
+   input.value+=(input.value?"\n":"")+result.data.text;
+   counter.textContent=input.value.length;
+   btn.disabled=false;
+ }catch(err){alert("Image scan failed");}
+ loader.style.display="none";
+});
+
+// ==== VISUALIZATIONS ====
+// Tree Diagram
+function generateTree(text){
+ const treeData = {name:"Summary", children: text.split('. ').filter(t=>t).map(s=>({name:s}))};
+ const width=800, height=300;
+ d3.select("#treeContainer").selectAll("*").remove();
+ const svg=d3.select("#treeContainer").append("svg").attr("width",width).attr("height",height);
+ const root=d3.hierarchy(treeData);
+ const treeLayout=d3.tree().size([width-100,height-50]);
+ treeLayout(root);
+ svg.selectAll('lines').data(root.links())
+    .enter().append('line')
+    .attr('x1',d=>d.source.x+50).attr('y1',d=>d.source.y+20)
+    .attr('x2',d=>d.target.x+50).attr('y2',d=>d.target.y+20)
+    .attr('stroke','#0ea5e9');
+ svg.selectAll('nodes').data(root.descendants())
+    .enter().append('circle')
+    .attr('cx',d=>d.x+50).attr('cy',d=>d.y+20)
+    .attr('r',8).attr('fill','#22d3ee');
+ svg.selectAll('labels').data(root.descendants())
+    .enter().append('text')
+    .attr('x',d=>d.x+60).attr('y',d=>d.y+25)
+    .text(d=>d.data.name).attr('font-size','12px').attr('fill','#000');
+}
+
+// Keyword Cloud
+function generateWordCloud(text){
+ const canvas=document.getElementById("wordCloud");
+ WordCloud(canvas,{ list: text.split(/\s+/).map(w=>[w,Math.floor(Math.random()*30)+10]),
+  gridSize:10, weightFactor:5, backgroundColor:'#f1f5f9', color:'random-dark', rotateRatio:0.3 });
+}
+
+</script>
+</body>
+</html>
